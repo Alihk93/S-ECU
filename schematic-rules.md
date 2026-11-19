@@ -68,10 +68,16 @@ Different library from resistors, always.
 An `LCSC` row in **Symbol Properties** holding the real part code, e.g.
 `C98220`. Store the bare code, not a URL.
 
-## 6. No LCSC part → the row stays empty — *checked*
+## 6. No LCSC part → the row stays empty, and a Taobao link is added — *checked (row) / human (link)*
 
 The row must **exist**. Empty is a valid answer; missing is not. Empty says
 "checked, not available"; missing says nothing at all.
+
+**Ali, 2026-11-18:** if the part is not on LCSC, try **Taobao**. Add a `Taobao` row
+in Symbol Properties that holds the **full listing URL**, and the link must also show
+in the BOM (a "Source/Link" column). LCSC first, always. Taobao only when LCSC has
+no part or no usable stock. An empty `LCSC` row with no `Taobao` link is an
+unfinished BOM line.
 
 ## 7. The schematic must be readable by a human — ***human***
 
