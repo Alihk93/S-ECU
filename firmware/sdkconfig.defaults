@@ -12,3 +12,6 @@ CONFIG_PARTITION_TABLE_OFFSET=0x10000
 # Octal PSRAM. On N16R8 it uses GPIO35/36/37, so those pins stay reserved.
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
+
+# 1 ms tick: driver timeouts and (later) K-Line P1-P4 timing need ms resolution.
+CONFIG_FREERTOS_HZ=1000

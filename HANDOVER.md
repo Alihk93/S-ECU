@@ -16,3 +16,18 @@
 - M4 dev-kit bring-up (MCP2518FD on SPI3, W5500 on SPI2). The first step is picking the breakout pin map.
 
 **Open issues** → `PUNCHLIST.md` (open defaults Q1/Q2/Q3/Q4/Q5/Q7/Q9, the USB console vs host-link choice for M5, W5500 now comes from the component registry).
+
+## 2026-11-28 (later) — M4 part 1: CAN FD driver
+
+**Done**
+- M0 closed: the 18:30 sweep pushed both commits, and CI (`firmware` workflow) is green.
+- `firmware/components/board/include/board_pins.h`: dev-kit pin map + wiring table. MCP2518FD on SPI3 (GPIO4/5/6/7, INT 15). W5500 pins reserved on SPI2 (GPIO10–14, RST 21).
+- `firmware/components/drv_mcp2518fd/`: CAN FD driver. Reset → oscillator check → SPI read-back test → 500 k / 2 M bit timing → FIFO1 TX (8 deep), FIFO2 RX (16 deep), accept-all filter. INT pin → `can_rx` task (core 1) → queue.
+- `main.c`: at boot, sends 3 frames in internal loopback (64-byte FD + BRS, classic 11-bit, 29-bit OBD) and logs PASS/FAIL.
+- `CONFIG_FREERTOS_HZ=1000`. Build passes, 0 warnings, app 207 KB.
+
+**Not verified:** nothing has run on hardware yet. The register map is written from the datasheet, so the first DevKit run is the real test.
+
+**Next**
+- Wire the MCP2518FD breakout per `board_pins.h`, flash, and look for `M4 CAN FD loopback: PASS (3/3 frames)`.
+- M4 part 2: W5500 via `espressif/w5500` (registry download) → DHCP IP.

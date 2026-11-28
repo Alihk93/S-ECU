@@ -2,7 +2,7 @@
 
 > **Name:** `S-ECU` (Smart ECU) — confirmed by Ali 2026-11-28.
 > **Owner:** Ali — MooN Technology
-> **Status:** M0 (scaffold) — firmware track. No schematic yet (PCB waits, see §0 rule 9).
+> **Status:** M0 done (CI green). M4 in progress — firmware track. No schematic yet (PCB waits, see §0 rule 9).
 > **History:** this repo used to hold the S-ECU *dashboard simulator*. Ali restarted it from scratch on 2026-11-28. The old code is kept under git tag `s-ecu-dashboard-sim-final`.
 > **Origin:** Inspired by a public OBD-II interface post (ESP32-S3 + MCP2518FD + W5500). **This is a clean-room design.** Do NOT copy that board's schematic, layout, or firmware. Use public datasheets and standards only.
 
@@ -122,8 +122,8 @@ Components are added **when their milestone starts**, not as empty stubs. Planne
 firmware/
 ├── main/                 app_main, task startup, config        (M0 ✅)
 ├── components/
-│   ├── board/            pin map, power monitor (VBAT ADC), LEDs, relays
-│   ├── drv_mcp2518fd/    CAN FD driver (SPI3, IRQ-driven, TX/RX FIFOs)
+│   ├── board/            pin map, power monitor (VBAT ADC), LEDs, relays   (M4: dev-kit pin map ✅)
+│   ├── drv_mcp2518fd/    CAN FD driver (SPI3, IRQ-driven, TX/RX FIFOs)     (M4: builds, not yet on HW)
 │   ├── drv_twai/         classic CAN on native TWAI → J_CAN2 test header
 │   ├── drv_kline/        UART + 5-baud init + fast init (bit-bang TX)
 │   ├── net_doip/         W5500 via esp_eth + lwIP, DoIP client (ISO 13400-2)
