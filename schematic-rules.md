@@ -30,7 +30,7 @@ it is a 0.2-second script, and it costs nothing.
 
 ---
 
-# Part A — Ali's rules (1–15)
+# Part A — Ali's rules (1–15, 28)
 
 *Ali's own rules, as he wrote them. These are never renumbered and never
 rewritten without him.*
@@ -144,6 +144,35 @@ purpose. **Do not treat it as a mistake and do not "fix" it.**
 The only real problem is two symbols on the **same sheet** showing the same
 Value text while actually sitting on **different nets**. That one needs fixing —
 check the real wiring, not the symbol name.
+
+## 28. Default board build: 2 layers, 1.6 mm, 1 oz, HASL, green, FR4 — ***human***
+
+*Ali, 2026-11-28. Numbered 28 instead of 16 so that Part B keeps its fixed
+numbers (16–27). Ali's later rules take the next free number.*
+
+Every new board starts from this build unless its `docs/project-brief.md` says
+otherwise:
+
+| Item | Default | Highleap (`hq/manufacturer-capabilities.md`) |
+|---|---|---|
+| Copper layers | **2** | both plants (Shenzhen up to 60, Jiangxi up to 26) |
+| Finished thickness | **1.6 mm** | both plants; tolerance ±10% |
+| Copper weight | **1 oz** outer | standard, no special process |
+| Surface finish | **HASL** | offered (HASL and HASL-LF) |
+| Soldermask colour | **Green** | offered; green gives the smallest mask dam (0.075 mm) |
+| Base material | **FR4** | conventional FR4 (e.g. Shengyi S1141) |
+
+Set these in KiCad's **Board Setup → Physical Stackup** from the start, so the
+`.kicad_pcb` and the fab notes say the same thing.
+
+You may only go away from the default when the design needs it, for example
+more layers for routing or impedance, ENIG for fine-pitch or BGA parts, or
+heavier copper for current. Write the change and its reason in the fab notes and
+in the project brief. **Ali approves it.** A board that differs from this table
+and gives no reason is a BLOCKER at Greta's review.
+
+*Human for now:* a script could read this from the `.kicad_pcb` stackup, but
+`check_ali_rules.py` only reads schematics today.
 
 ---
 
@@ -310,9 +339,9 @@ Before: each rule was found by a human-language review, reported as a finding,
 fixed, and re-reviewed — one round each, at Opus prices. ECU_TESTER reached
 **round 25** this way.
 
-Now: the script enforces 18 of these 27 rules and `kicad-cli` two more — 20 for
+Now: the script enforces 18 of these 28 rules and `kicad-cli` two more — 20 for
 free, every time, before review. Greta is spent only on the ***human*** rules —
-7, 21, 22, 24, 25 — and on the electrical design itself.
+7, 21, 22, 24, 25, 28 — and on the electrical design itself.
 
 Measured on the real ECU_TESTER hierarchy after 25 review rounds: **831 blocking
 violations in 0.22 seconds**, including 401 parts with no LCSC row.
