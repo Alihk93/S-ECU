@@ -145,7 +145,7 @@ The only real problem is two symbols on the **same sheet** showing the same
 Value text while actually sitting on **different nets**. That one needs fixing —
 check the real wiring, not the symbol name.
 
-## 28. Default board build: 2 layers, 1.6 mm, 1 oz, HASL, green, FR4 — ***human***
+## 28. Default board build: 2 layers, 1.6 mm, 1 oz, lead-free HASL, green, FR4 — ***human***
 
 *Ali, 2026-11-28. Numbered 28 instead of 16 so that Part B keeps its fixed
 numbers (16–27). Ali's later rules take the next free number.*
@@ -158,7 +158,7 @@ otherwise:
 | Copper layers | **2** | both plants (Shenzhen up to 60, Jiangxi up to 26) |
 | Finished thickness | **1.6 mm** | both plants; tolerance ±10% |
 | Copper weight | **1 oz** outer | standard, no special process |
-| Surface finish | **HASL** | offered (HASL and HASL-LF) |
+| Surface finish | **Lead-free HASL (HASL-LF)**, RoHS. Not leaded HASL | offered (HASL and HASL-LF) |
 | Soldermask colour | **Green** | offered; green gives the smallest mask dam (0.075 mm) |
 | Base material | **FR4** | conventional FR4 (e.g. Shengyi S1141) |
 
