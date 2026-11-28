@@ -1,0 +1,14 @@
+# S-ECU — ESP32-S3-WROOM-1 N16R8 (16 MB quad flash, 8 MB octal PSRAM)
+CONFIG_IDF_TARGET="esp32s3"
+
+# Flash + partitions (two OTA slots, see partitions.csv)
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+# Table at 0x10000, not 0x8000: the secure-boot + flash-encryption bootloader
+# (M10) is bigger and would not fit below 0x8000. Moving it later = re-partition.
+CONFIG_PARTITION_TABLE_OFFSET=0x10000
+
+# Octal PSRAM. On N16R8 it uses GPIO35/36/37, so those pins stay reserved.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y

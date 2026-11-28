@@ -1,0 +1,8 @@
+# S-ECU flash map, 16 MB. Two OTA app slots so M10 updates never need a re-partition.
+# Offsets are left blank: the build packs them after the table (CONFIG_PARTITION_TABLE_OFFSET).
+# Name,   Type, SubType, Offset, Size
+nvs,      data, nvs,     ,       0x6000
+otadata,  data, ota,     ,       0x2000
+phy_init, data, phy,     ,       0x1000
+ota_0,    app,  ota_0,   ,       4M
+ota_1,    app,  ota_1,   ,       4M

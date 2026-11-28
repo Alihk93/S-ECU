@@ -1,330 +1,269 @@
-# CLAUDE.md — S-ECU (Smart ECU Tester)
+# CLAUDE.md — S-ECU: OBD-II Multi-Protocol Diagnostic & ECU Flashing Interface
 
-Real-time, low-latency hardware-in-the-loop car dashboard simulation. An ESP32-S3 reads physical
-inputs and pushes live telemetry over WebSockets to a professional/cyberpunk web dashboard that
-the device serves from its own Wi-Fi (speedo, tach, fuel, temp, warning lights).
-
----
-
-## How to work in this repo (read before doing anything)
-- **This file + the actual repo files are the source of truth.** They win over memory or older
-  chat messages. Open the real file before proposing, editing, or debugging — never reconstruct
-  code from memory.
-- Show edits as **VS Code-style diffs (`+`/`-`)** against the current file.
-- **Flag assumptions explicitly.** Surface engineering tradeoffs and give a clear recommendation.
-- The **firmware↔frontend JSON contract is byte-for-byte** — any change updates BOTH `main.c`
-  and `dashboard.js` in the same step.
-- After a meaningful change: note what to update in this file and give a **suggested commit message**.
-- If context is missing here or in the repo, **ask before guessing.**
-- **VS Code ESP-IDF extension:** the workspace is multi-root (`S-ECU.code-workspace`); the IDF
-  project lives in `Firmware/Smart_ECU/` (the repo root has no `CMakeLists.txt`). Select
-  **Smart_ECU (firmware)** as the active ESP-IDF project in the status bar, or the extension's
-  set-target/build/flash fail with "CMakeLists.txt not found". Terminal `idf.py` is unaffected
-  (you `cd` into the firmware dir). Also: if a shell exported `IDF_TARGET=esp32`, `set-target
-  esp32s3` errors as "not consistent with target … in the environment" — `unset IDF_TARGET`.
-
-## Stack
-ESP32-S3 · ESP-IDF v5.5.2 · VS Code on Ubuntu · KiCad · GitHub. Firmware in C; web UI authored
-via Claude Code against the contract below.
+> **Name:** `S-ECU` (Smart ECU) — confirmed by Ali 2026-11-28.
+> **Owner:** Ali — MooN Technology
+> **Status:** M0 (scaffold) — firmware track. No schematic yet (PCB waits, see §0 rule 9).
+> **History:** this repo used to hold the S-ECU *dashboard simulator*. Ali restarted it from scratch on 2026-11-28. The old code is kept under git tag `s-ecu-dashboard-sim-final`.
+> **Origin:** Inspired by a public OBD-II interface post (ESP32-S3 + MCP2518FD + W5500). **This is a clean-room design.** Do NOT copy that board's schematic, layout, or firmware. Use public datasheets and standards only.
 
 ---
 
-## Repo layout
-```
-dashboard-ui/         [DONE] React+TS+Vite dashboard source (the real frontend)
-  src/lib/protocol.ts   data-contract SOURCE OF TRUTH (mirror in main.c)
-  src/hooks/useEcuLink.ts   WS client (auto-reconnect, sim fallback)
-  src/hooks/useEcuEngine.ts simulation engine + live override
-  bundle.html           single self-contained build (vite-plugin-singlefile)
-Firmware/Smart_ECU/
-  main/
-    main.c              [DONE] SoftAP + WS broadcast + input/telemetry + ECU signal model
-    web/
-      index.html        [BUILD] copy of dashboard-ui/bundle.html
-      index.html.gz     [BUILD] gzip of the above; this is what main.c embeds
-    CMakeLists.txt      [DONE] EMBED_FILES "web/index.html.gz"
-  sdkconfig.defaults    [DONE] CONFIG_HTTPD_WS_SUPPORT=y + LWIP_MAX_SOCKETS=16
-CLAUDE.md             this file
-```
-Frontend build: in `dashboard-ui/`, `node_modules/.bin/vite build` → `bundle.html`
-(pnpm's script wrapper currently breaks on ERR_PNPM_IGNORED_BUILDS — call the vite binary
-directly). Then copy `bundle.html` → `Firmware/Smart_ECU/main/web/index.html` and gzip.
+## 0. Read me first (rules for Claude Code)
 
-## Build / flash / run
-**Env activation (IMPORTANT):** the system `python3` is 3.14 but the IDF tools venv is
-Python 3.13, so `export.sh` must run with 3.13 on PATH first or it fails ("virtual
-environment not found"):
+1. **Interview Ali before building anything.** Section 9 lists open questions. Ask them first, in simple words, one small group at a time.
+2. **Explain like Ali is 5.** Short sentences. Simple analogies. No wall of jargon.
+3. **Show changes as VSCode-style diffs** (`+` / `−`) and explain step by step.
+4. **Flag every assumption** with `⚠️ ASSUMPTION:` so Ali can confirm or reject it.
+5. **Give opinionated recommendations with tradeoffs**, not open-ended "what do you want?" questions.
+6. **Small, surgical changes.** One milestone at a time. Each milestone has a clear "done" test.
+7. When a session ends, update `HANDOVER.md` (what was done, what's next, open issues) and tick `PUNCHLIST.md`.
+8. Finish every task with **max 3 short bullets** saying what was made and what's important about how it works.
+9. **Firmware first, PCB later** (Ali, 2026-11-28). The firm builds one board at a time and the Smart Irrigation hub board is in flight. So M1–M3 (KiCad) wait until SIS ships. Work order now: M0 → M4 → M5 → M6 → M7 → M8 → M9.
+10. **Main-checkout work:** `touch .git/ton-busy` at task start, remove it after the commit. Otherwise the 18:30 end-of-day sweep may push half-done work as "chore: end-of-day sync".
+
+---
+
+## 1. What this device is (simple version)
+
+A small box that plugs into a car's OBD-II port. It talks to the car's computers (ECUs) in **three car languages**:
+
+| Language | Like… | Used by |
+|---|---|---|
+| **CAN / CAN FD** | The car's main "group chat" | Almost all cars 2008+ |
+| **DoIP (Ethernet)** | A fast "internet cable" into the car | New BMW, VW group, Volvo, etc. |
+| **K-Line (KWP2000)** | An old "walkie-talkie" line | Older cars (~1996–2008) |
+
+A PC talks to the box over **USB-C**. *(Optional: Wi-Fi/BLE to a phone — see §9.)*
+
+Two jobs:
+- **Diagnostics:** read fault codes, live data, ECU info.
+- **Flashing:** write new software into an ECU (advanced — see §7 safety rules).
+
+---
+
+## 2. Hardware architecture
+
+```
+                 ┌──────────────── USB-C (native USB, CDC) ──── PC
+                 │
+            ┌────┴─────┐  SPI2 (FSPI) ──► W5500 ──► Magnetics ──► OBD 3/11/12/13 (Ethernet)
+ 12V ──►PWR─┤ ESP32-S3 │  SPI3        ──► MCP2518FD ──► CAN-FD XCVR ──► OBD 6/14 (CAN)
+ (pin16)    │ N16R8    │  TWAI        ──► CAN XCVR ──► J_CAN2 test header (2nd classic CAN, NOT on OBD)
+            │          │  UART        ──► K-Line XCVR ──► Relay ──► OBD 7 (K-Line)
+            │          │  GPIO        ──► DoIP activation switch ──► OBD 8
+            │          │  ADC         ◄── VBAT divider (battery voltage monitor)
+            └──────────┘  GPIO        ──► Status LEDs, BOOT/RESET buttons
+```
+
+### 2.1 Key parts (recommended)
+
+| Block | Part | Why |
+|---|---|---|
+| MCU | **ESP32-S3-WROOM-1 N16R8** | Ali already uses it (ECU_TESTER, S-ECU). Native USB, 2 free SPI buses, TWAI, Wi-Fi/BLE. |
+| CAN FD controller | **MCP2518FD** (or MCP251863 = controller + transceiver in one chip) | S3 has no CAN FD. Proven, up to 8 Mbps data phase. |
+| CAN FD transceiver | **TCAN1044AV** or **MCP2562FD** | Rated for CAN FD, 3.3 V logic I/O (VIO pin). |
+| 2nd classic CAN | Native **TWAI** + 3.3 V CAN transceiver → 3-pin header `J_CAN2` (CANH / CANL / GND) | Ali, 2026-11-28 (Q6): bench use only. OBD pins 3/11 stay Ethernet. |
+| Ethernet | **W5500** + 100BASE-TX magnetics | S3 has no Ethernet MAC. ESP-IDF has a W5500 `esp_eth` driver. 10/100 is enough for DoIP. |
+| K-Line | **L9637D** or **SI9241** | Standard ISO 9141 transceiver, 12 V tolerant. |
+| K-Line isolation | Small signal relay (or analog switch) | Fully disconnects K-Line from pin 7 when not used. |
+| DoIP activation | MOSFET/relay switch on pin 8 | Turns on the car's DoIP Ethernet. |
+| Power | TVS (SMBJ/SMCJ, ~24–33 V standoff) + reverse-polarity protection (P-FET or ideal-diode controller) + LC filter + **buck 12 V→3.3 V** (automotive-grade, ≥40 V input rating) | Car power is dirty: load dump, cranking dips, reverse hookup. |
+| USB | USB-C receptacle, ESD array, 5.1 kΩ CC pull-downs | Native USB on GPIO19/20. |
+
+⚠️ ASSUMPTION: Device runs from the car (pin 16) **or** from USB-C alone for bench work. Need diode-OR / power-path between VBAT-buck and USB 5 V.
+
+⚠️ ASSUMPTION: Buck input rating ≥40 V to survive suppressed load dump (ISO 16750-2). Verify TVS clamp vs. buck max input.
+
+### 2.2 OBD-II (SAE J1962) pin map used
+
+| Pin | Signal | Block |
+|---|---|---|
+| 4 | Chassis GND | Power |
+| 5 | Signal GND | Power |
+| 6 | CAN-H | CAN FD |
+| 14 | CAN-L | CAN FD |
+| 7 | K-Line | K-Line (via relay) |
+| 8 | DoIP activation line | DoIP activation |
+| 3 / 11 | Ethernet RX+ / RX− | W5500 |
+| 12 / 13 | Ethernet TX+ / TX− | W5500 |
+| 16 | Battery +12 V | Power |
+
+⚠️ ASSUMPTION: Ethernet pin assignment and activation-line behaviour follow **ISO 13400-3 option 1**. **Verify against the standard before schematic freeze** — some OEMs differ.
+
+### 2.3 ESP32-S3 pin rules (do not break)
+
+- Avoid strapping pins **GPIO0, 3, 45, 46** for peripheral signals.
+- **GPIO19/20** = native USB D−/D+ (reserved).
+- **GPIO35/36/37** = used by octal PSRAM on N16R8 (reserved).
+- W5500 on **SPI2 (FSPI)**, MCP2518FD on **SPI3** — **separate buses**, no shared SPI.
+- Both W5500 and MCP2518FD need an **INT** pin each (interrupt-driven, no polling).
+- Final pin assignment to be decided in KiCad schematic phase and recorded in `docs/PINMAP.md`.
+
+### 2.4 PCB notes (KiCad)
+
+- 4-layer recommended (signal / GND / PWR / signal).
+- Ethernet: 100 Ω differential pairs, short, matched, keep away from the buck inductor.
+- CAN: 120 Ω differential, split-termination **optional and jumper-selectable** (OFF by default — the car already has termination).
+- Antenna keep-out under/around the module (no copper, no GND pour).
+- Buck switching loop small; inductor away from CAN/Ethernet.
+- Mounting holes + OBD connector mechanical support (connector takes all the plug-in force).
+
+---
+
+## 3. Firmware architecture (ESP-IDF v6.1, FreeRTOS)
+
+⚠️ ASSUMPTION: ESP-IDF **v6.1** (the firm's certified version, installed at `~/ESP_IDF/Version_6.1/v6.1/esp-idf`), not v5.5.x. Two things changed in 6.x that matter here (both checked in the local IDF tree):
+- The **W5500** Ethernet driver is no longer inside `esp_eth`. Add it from the component registry (`espressif/w5500`) at M4.
+- **TWAI** has only the new driver API (`esp_twai.h`, `esp_twai_onchip.h`). The old `driver/twai.h` is gone.
+
+Components are added **when their milestone starts**, not as empty stubs. Planned layout:
+
+```
+firmware/
+├── main/                 app_main, task startup, config        (M0 ✅)
+├── components/
+│   ├── board/            pin map, power monitor (VBAT ADC), LEDs, relays
+│   ├── drv_mcp2518fd/    CAN FD driver (SPI3, IRQ-driven, TX/RX FIFOs)
+│   ├── drv_twai/         classic CAN on native TWAI → J_CAN2 test header
+│   ├── drv_kline/        UART + 5-baud init + fast init (bit-bang TX)
+│   ├── net_doip/         W5500 via esp_eth + lwIP, DoIP client (ISO 13400-2)
+│   ├── isotp/            ISO 15765-2 transport (CAN + CAN FD frames)
+│   ├── uds/              UDS client (ISO 14229) services
+│   ├── kwp2000/          KWP2000 (ISO 14230) services
+│   ├── host_link/        USB CDC protocol to PC (framed, CRC)
+│   └── flash_guard/      safety checks for ECU flashing (§7)
+└── test/                 Unity tests for isotp, uds, framing
+```
+
+### 3.0 Build
+
 ```bash
-export PATH=/home/ali/.pyenv/versions/3.13.4/bin:$PATH
-export IDF_TOOLS_PATH=/home/ali/ESP_IDF/Version_5.5.2/IDF_Tool_v5.5.2
-export IDF_PATH=/home/ali/ESP_IDF/Version_5.5.2/IDF_v5.5.2/v5.5.2/esp-idf
-. "$IDF_PATH/export.sh"        # never pipe this — a pipe loses the PATH changes
+. ~/.espressif/tools/activate_idf_v6.1.sh   # never pipe this — a pipe loses the PATH changes
+cd firmware
+idf.py build                                 # target esp32s3 comes from sdkconfig.defaults
+idf.py -p /dev/ttyACM0 flash monitor         # native USB; a DevKit's UART port is /dev/ttyUSB0
 ```
-```bash
-# one-time
-idf.py set-target esp32s3
 
-# every build — gzip the UI first; main.c embeds index.html.gz
-gzip -kf -9 main/web/index.html
-idf.py -p /dev/ttyUSB0 build flash monitor   # board enumerates as /dev/ttyUSB0 (or ttyACM0)
+- Flash layout (`firmware/partitions.csv`): two 4 MB OTA app slots on the 16 MB flash, so M10 updates never need a re-partition.
+- Firmware version lives in `firmware/CMakeLists.txt` (`PROJECT_VER`). It is set by hand because `git describe` would otherwise report the old dashboard tag.
+- CI: `.github/workflows/firmware.yml` builds `firmware/` in the `espressif/idf:v6.1` image on every push and PR.
+
+### 3.1 Task layout (suggested)
+
+| Task | Core | Priority | Job |
+|---|---|---|---|
+| `can_rx` | 1 | High | Service MCP2518FD IRQ, push frames to queue |
+| `doip` | 1 | Mid-high | TCP 13400 session, routing activation, alive check |
+| `kline` | 1 | Mid-high | Strict inter-byte timing (P1–P4) |
+| `isotp/uds` | 0 | Mid | Protocol state machines |
+| `host_link` | 0 | Mid | USB CDC commands in / results out |
+| `monitor` | 0 | Low | VBAT, temperature, LEDs, watchdog |
+
+- Use **queues** between drivers and protocol layers. **Mutex** around any shared state (dual-core safety).
+- Task watchdog enabled on all tasks.
+- NVS: store config only (no high-frequency writes — NVS wear).
+- Production: **secure boot + flash encryption** before shipping to customers.
+
+### 3.2 Host link (USB CDC) — draft frame
+
 ```
-Then join Wi-Fi **`S-ECU`** (pass `0000` — under 8 chars so the AP comes up **OPEN**;
-WPA2-PSK needs ≥8) and open **`http://10.10.10.10`**.
-
-**Flash layout:** the app binary is ~1.15 MB (it embeds the gzipped UI), which overflows the
-default 1 MB factory partition. `partitions.csv` gives a 3 MB factory app on the 16 MB (N16)
-flash; `sdkconfig.defaults` sets `CONFIG_ESPTOOLPY_FLASHSIZE_16MB` +
-`CONFIG_PARTITION_TABLE_CUSTOM`. Build/flash/boot are **verified on hardware** (2026-06-25).
-
-`main/CMakeLists.txt`:
-```cmake
-idf_component_register(
-    SRCS "main.c"
-    INCLUDE_DIRS "."
-    REQUIRES esp_http_server esp_wifi nvs_flash esp_adc driver esp_netif esp_event esp_timer
-    EMBED_FILES "web/index.html.gz")
+[0xA5][LEN_L][LEN_H][CMD][PAYLOAD...][CRC16]
 ```
-`sdkconfig.defaults` (first line is mandatory or `httpd_ws_*` won't link):
-```
-CONFIG_HTTPD_WS_SUPPORT=y
-CONFIG_LWIP_MAX_SOCKETS=16
-CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
-CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
-```
-(after editing `sdkconfig.defaults`, delete the generated `sdkconfig` so it regenerates).
-
-## Hardware
-| Signal | GPIO | Notes |
-|--------|------|-------|
-| Throttle pot | GPIO4 | ADC1 / `ADC_CHANNEL_3`. **ADC1 only — ADC2 dies with Wi-Fi** |
-
-The device is **read-only: the throttle pot is the only physical input.** The
-three push-buttons (ignition/headlights/check-engine on GPIO5/6/7) were removed
-— the engine is always running (idles at minimum, revs with the pot) and the
-cam (CMP) scope mode is fixed to sync (`cm`=0).
+⚠️ ASSUMPTION: Own simple protocol first. J2534 / SAE J2534 pass-thru DLL is a **later** option (see §9).
 
 ---
 
-## Data contract (firmware ↔ frontend)
-**Source of truth: `dashboard-ui/src/lib/protocol.ts`.** Mirror any change there AND in
-`main.c` `telemetry_task` in the same step. Minified JSON, integer-biased short keys,
-sent on change + a 0.5 s heartbeat over `ws://<host>/ws` (ESP → browser only):
-```
-{"rpm":850,"ld":12,"maf":7,"map":52,"iat":42,"cts":88,"igf":97,"ev":1380,"cur":140,"amp":1820,"sv":500,"iac":120,"hip":45,"st":4095,"cm":0,"cp":10}
-```
-| key | meaning | encoding / range |
-|-----|---------|------------------|
-| `rpm` | engine speed | int 0–7500 |
-| `ld` | load / throttle | percent int 0–100 (browser uses `ld/100`) |
-| `maf` | mass air flow | int g/s 0–400 |
-| `map` | manifold abs. pressure | int kPa 0–250 |
-| `iat` | intake air temp | int °C (may be negative) |
-| `cts` | coolant temp | int °C (may be negative) |
-| `igf` | ignition feedback | int % 0–100 |
-| `ev` | ECU voltage | int volts×100 (1380 = 13.80 V), 0–2500 |
-| `cur` | ECU self-consumption (external CT) | int amps×100 (140 = 1.40 A), 0–2000 |
-| `amp` | engine/system current | int amps×100 (1820 = 18.20 A), 0–6000 |
-| `sv` | sensor Vref | int volts×100 (500 = 5.00 V), 0–500 |
-| `iac` | IAC stepper position | int 0–200 |
-| `hip` | GDI high-pressure fuel rail | int bar 0–250 |
-| `st` | digital status bitmask | 12-bit, bit i = `STATUS_BIT_ORDER[i]` |
-| `cm` | cam (CMP) mode for scope | 0 sync / 1 advance / 2 fault |
-| `cp` | cam phase offset | int crank deg |
+## 4. Protocol stack summary
 
-Status bit order (bit 0…11): `battery, switch, start, etc, fan1, fan2, fuelPump,
-immoP, immoN, mrcP, mrcN, iac` — must match `main.c` `ST_*` enum.
-
-**Derived browser-side, NOT streamed:** the CKP/CMP oscilloscope, the CAN HI/LO bus traces,
-and the coil / port-injector / GDI-injector firing animations are computed from `rpm`
-(+ `cm`/`cp`) in `useEcuEngine`, per the locked "fluidity = cadence + interpolation"
-decision. (Streaming a real 500 kbit/s differential CAN bus over the 30 Hz telemetry link
-is impractical, so `CanScope` animates a representative recessive/dominant frame instead.)
-When the WS link is live the dashboard runs on real telemetry; when no frame arrives it
-falls back to the in-browser simulation (`useEcuLink` → `connectedRef`). Reserved extension:
-add `cl`/`in` 8-bit masks for real per-channel coil/injector sensing.
-
-## Firmware architecture (locked)
-- **SoftAP**, multiple simultaneous viewers supported.
-- **WebSocket server is part of `esp_http_server`** (`CONFIG_HTTPD_WS_SUPPORT=y`,
-  `.is_websocket = true`). There is **no separate `esp_websocket_server` component.**
-- **Push:** telemetry task → `httpd_queue_work()` → `httpd_ws_send_frame_async()`, broadcast to
-  all clients from `httpd_get_client_list()` (filtered by `httpd_ws_get_fd_info()`).
-- **FreeRTOS:** input task on core 1 (ADC oneshot + boxcar averaging);
-  telemetry task on core 0 at **30 Hz**. Shared state is lock-free: length-1 queue +
-  `xQueueOverwrite` / `xQueuePeek`.
-- **One pot = LOAD (real). rpm + all analog/digital channels are MODELLED** in firmware
-  (`input_task` rev model + `model_status`), mirroring `dashboard-ui/src/lib/sim.ts` so the
-  live stream matches the browser sim. To drive any channel from real hardware, add an ADC1
-  channel / GPIO and replace that one assignment.
-- No buttons/switches: read-only device. Engine always running; cam mode fixed to sync (`cm`=0).
-- UI embedded **gzipped** via `EMBED_FILES`, served with `Content-Encoding: gzip`.
-- **Telemetry is display-only** (ESP → web). No command channel back.
-
-## Frontend integration (locked)
-- Single SoftAP origin; **everything inlined into one gzipped `index.html`**. **No raster images.**
-  Built from the React app in `dashboard-ui/` via `vite-plugin-singlefile` (fonts base64-inlined,
-  zero external refs).
-- **WS client** `useEcuLink`: same-origin `ws://${location.host}/ws`, exponential-backoff
-  reconnect, display-only. Drops to the in-browser simulation when no frame arrives (stale > 1.5 s)
-  so the bundle also runs standalone. TopBar badge: **Live / Link… / Simulation** (a
-  connection-uptime timer ticks alongside it once live).
-- **Live override** lives in `useEcuEngine`: when `connectedRef` is true, the frame drives
-  rpm/load/analog (incl. cts/igf)/voltages/currents (cur/amp)/IAC/HI-P/status/cam; the CKP/CMP
-  scope, CAN HI/LO traces, and coil / port- + GDI-injector firings stay derived from the streamed
-  `rpm` (+`cm`/`cp`). Gauges glide via CSS/SVG transforms at 30 Hz cadence.
-
-## Non-negotiable constraints / gotchas
-1. WebSocket server = `esp_http_server` (not a separate component).
-2. Pot on **ADC1 only** — ADC2 is unusable while Wi-Fi runs.
-3. Telemetry is display-only unless a command path is explicitly decided.
-4. No raster images — static SVG + CSS transforms only.
-5. Re-gzip the UI **before every build** (`gzip -kf -9`), or you flash a stale page.
-6. `idf.py` builds with **Ninja**; if `build/` was ever generated with Unix Makefiles
-   (e.g. by the VS Code CMake Tools extension) you hit *"generator Ninja does not match
-   ... Unix Makefiles"* — `rm -rf build` and rebuild (the dir is fully regenerable).
+| Layer | CAN / CAN FD | DoIP | K-Line |
+|---|---|---|---|
+| Physical | MCP2518FD + XCVR | W5500 + magnetics | L9637D |
+| Transport | ISO-TP (ISO 15765-2) | DoIP (ISO 13400-2), TCP/UDP 13400 | ISO 14230-2 |
+| Application | UDS (ISO 14229) / OBD (SAE J1979) | UDS (ISO 14229) | KWP2000 (ISO 14230-3) |
 
 ---
 
-## Current state
-- **DONE:** `main.c` (backend + ECU signal model emitting the new contract),
-  `dashboard-ui/` React dashboard (gauges, voltages, 8 coils/8 injectors, CKP/CMP scope,
-  12 status, sim console, debug panel), `protocol.ts` + `useEcuLink` WS client + live override,
-  `CMakeLists.txt` / `sdkconfig.defaults`, UI embedded as `index.html.gz`.
-  RPM hero now shows a live **LOAD %** readout (the pot value, driven by `state.load`).
-- **VERIFIED (2026-06-25):** firmware builds, flashes, and boots on real ESP32-S3 (N16 R8).
-  Boot log: `SoftAP up: SSID 'S-ECU' (open) -> http://10.10.10.10`, DHCP server up,
-  backend running. App 1.15 MB in the 3 MB factory partition (63% free).
-- **VERIFIED (2026-06-25):** browser connects over SoftAP, page serves, WebSocket handshake
-  succeeds (`WS client connected`), live telemetry streams → dashboard shows "Live · ESP".
-  (Benign log noise: OS captive-portal probe resets one early `/` fetch → `error in send :104`;
-  browser `/favicon.ico` → 404.)
-- **VERIFIED (2026-06-26):** rebuilt + reflashed clean after the fixes below; boots fine
-  (`SoftAP up ... http://10.10.10.10`, DHCP up, backend running). App 1.15 MB written + verified.
-  Fixes this build: live LOAD % readout (engine was emitting stale `c.load`); IAT model load
-  coeff `14→70` in `main.c` + `sim.ts` so FAN1 (>70) / FAN2 (>84) are reachable under sustained
-  load; CMP fault mode now actually drops the whole pulse every 3rd cycle (was a dead branch).
-  Contract unchanged — `iat` encoding is identical, only the model output range widened.
-- **VERIFIED (2026-06-28):** full dashboard redesign built, embedded, flashed, and booting on
-  hardware (`SoftAP up ... http://10.10.10.10`, DHCP up, backend running; app 1.14 MB, 64% free).
-  Layout reworked to match the hand-drawn sketch as a 3-column grid (TV + mobile):
-  - **LEFT:** CKP/CMP oscilloscope · 6 analog gauges (2×3: CTS, MAF, MAP, IAT, 5V, IGF) ·
-    System rail (BAT / SW ON / MRC+ / MRC−).
-  - **CENTER:** big **half-circle needle RBM tachometer** (`Tachometer.tsx`, replaced the old
-    horizontal RPM bar; restyled after a classic VW/Audi cluster photo — black dished face,
-    segmented teal outer ring, red inner band + redline zone, white numbers, red sweep needle,
-    "1/min x 1000" caption; no in-gauge tell-tales; 0–8 ×1000 scale, 6500 redline unchanged) ·
-    **CAN HI/LO scope** (`CanScope.tsx`).
-  - **RIGHT:** Power · ECU LED panel (`PowerDisplay.tsx` + `SevenSegDisplay.tsx`: ECU-CT current
-    headline + V/A) · Ignition Coils ×8 · Injectors ×8 (port) · Status clusters
-    (`StatusCluster.tsx`: ST·ETC / FPC / FAN / IMO / IAC — see the 2026-07-01 update below for
-    the headerless, icon-per-block layout) · **INJ GDI ×8 + HI P** rail.
-  - **Contract extended** with 5 new streamed keys — `cts, igf, cur, amp, hip` — mirrored
-    byte-for-byte in `protocol.ts` + `main.c`; CAN traces and GDI injectors are derived
-    browser-side (same pattern as CKP/CMP + coils). New SVG art for coils (`CoilIndicator.tsx`,
-    red pencil-coil) and injectors (`InjectorAnimation.tsx`, now takes a `prefix` for I/G banks).
-  - TopBar: wall-clock replaced with a connection-uptime timer; badge "Live · ESP" → "Live";
-    IDF chip removed; AP/IP/FPS contrast fixed for the light theme; AL-AYED logo + spark mark.
-  - Removed dead components: `RpmBar.tsx`, `VoltageMeter.tsx`, `StatusIndicator.tsx`.
-- **UPDATED (2026-07-01):** Status panel + System rail visual overhaul in
-  `StatusCluster.tsx` (all **frontend-only, data contract untouched**), flashed to hardware:
-  - **System rail icons redrawn as SVG** (no raster, per constraint #4): `BatteryIcon`
-    (automotive battery tell-tale, −/+ knocked out) for BAT and `CarKeyIcon` (car+key
-    immobilizer) for SW ON — both rendered as **warning-lamp lenses** (black lens / red
-    symbol) via a new `lamp` prop on `SystemChip`. MRC+/MRC− use `RelayIcon` (relay
-    schematic) as **white-lens / black-symbol** via a `schematic` prop; when the relay is
-    energized the switch arm drops to a closed horizontal contact and the symbol turns red
-    (`#ff2d3a`, `closed` prop). System chips enlarged to square (`h-14 w-14 md:h-16`).
-  - **Status clusters (`StatusGroup`) stripped and re-laid-out:** group titles
-    (FPC/FAN/IMO/IAC) and lucide icons (Power/Fuel/Fan/Hand/Cog) removed (`title`/`icon`
-    props + lucide import deleted). LED rows pushed to the bottom (`h-full` + `mt-auto`) and
-    **split to opposite corners** (`w-full justify-between`); LED labels (ST/ETC/−/+/1/2)
-    moved **above** the dots. The panel's "STATUS" header was removed (Status `HudPanel` in
-    `App.tsx` no longer passes `title`/`accent`) to give the blocks full height.
-  - **Stylized SVG "part photos" added below the LEDs** (blocks 2–5; ST/ETC has none),
-    sized `art = "h-8 w-8 md:h-9 md:w-9"`: `FuelPumpArt` (Bosch brushed-metal cylinder) for
-    FPC, `FanArt` (Noctua axial fan: beige frame, brown corner mounts, 9 curved blades) for
-    FAN, `ImmobilizerArt` (**key-inside-car** tell-tale: red car side-profile outline + solid
-    key) for IMO, `IacValveArt` (black stepper valve + copper collar + spring + pintle) for
-    IAC. All hand-drawn SVG (reference photos redrawn, never embedded as raster).
-  - Injector spray: `InjectorAnimation.tsx` now renders a soft blurred misty cone below each
-    injector (port + GDI) when it pulses (`mist` keyframe in `index.css`); port bank redrawn
-    as a Bosch-style injector (`PortInjectorSvg`) while the GDI bank keeps its original art
-    (`GdiInjectorSvg`), branched on `prefix === "G"`; gauge label moved above center + digital
-    readout moved to the bottom of the dial in `Gauge.tsx`.
-- **UPDATED (2026-07-01, art pass):** SVG illustration refinements only — **frontend-only, data
-  contract untouched** — built + embedded into firmware (`index.html` 649253 B / `index.html.gz`
-  336383 B), committed & pushed (NOT yet flashed on-device this pass):
-  - `StatusCluster.tsx` — `ImmobilizerArt` redrawn as an **SUV side-profile tell-tale** (flat
-    vertical tailgate, red outline, no trunk overhang) with a **red key centered inside the
-    body**, teeth pointing down, arrow tip removed. `IacValveArt` fully rewritten as a
-    **realistic sharp-edged rectangular IAC valve** (radial/linear metal gradients, blur
-    filters for soft rim + ground shadow, knurled brass collar, 3D coil spring, bullet nose,
-    ribbed electrical connector) — replaces the earlier flat stepper sketch.
-  - `InjectorAnimation.tsx` — port injector (`PortInjectorSvg`) electrical connector rotated to
-    point up to **11 o'clock** (`rotate(-62 18 36)`). New exported **`HpPumpArt`** component: a
-    GDI high-pressure fuel pump (grey solenoid connector, faceted hex body, domed head, oval
-    flange, tappet return spring) drawn as pure SVG.
-  - `App.tsx` — imports `HpPumpArt` and renders it in the **HI P** cell of the INJ GDI panel
-    (above the bar reading), replacing the plain readout tile.
-  - All hand-drawn SVG (gradients/paths/filters), no raster — constraint #4 upheld.
-- **TRIED & REVERTED (2026-07-01, on-device cover):** briefly flashed a two-route build — animated
-  cover at `/` + dashboard at `/app` (cover launches `<iframe src="/app">` same-origin to keep WS
-  live). On hardware this was **unstable**: the dashboard flickered/reconnected ~once a second
-  (suspected iframe + dual-page keep-alive sockets vs. httpd LRU purge interacting badly with the
-  WS link). **Reverted to the stable single-page build** (dashboard served directly at `/`,
-  1.145 MB, reflashed & verified). `main.c` / `main/CMakeLists.txt` are back to a single
-  `index.html.gz` embed + `root_get_handler`. The `main/web/cover.html(.gz)` files + the
-  `dashboard-ui/intro-template.html` source remain in-tree but are **not embedded/served**.
-  If the cover is wanted on-device later, the clean fix is to fold it into the dashboard's own
-  single page as an intro overlay (one document, one WS — no iframe, no second route/socket),
-  not the two-route approach. Standalone `S-ECU-Presentation.html` (base64 dashboard, sim-only)
-  stays as the offline email deliverable. Contract untouched throughout.
-- **NOT YET TESTED:** on-device visual confirmation of the new layout; multi-client broadcast,
-  gauge latency under load, pot→load mapping, every status bit — bench test pending.
+## 5. Milestones (one at a time — each has a "done" test)
 
-## Punchlist
-1. [DONE] `idf.py build flash` verified on hardware — `main.c` ECU model compiles clean;
-   added `partitions.csv` (3 MB app) + 16 MB flash config so the UI-embedded binary fits.
-2. Wire hardware (pinout above); confirm pot maps cleanly to 0–100 % load.
-3. Bench test: SoftAP, multi-client broadcast, **Live badge** on connect, gauge latency,
-   reconnect/sim-fallback, every status bit toggling correctly.
-   (FAN1/FAN2 reachable: hold the pot at high load — IAT climbs past 70/84 °C.
-   START only blips during the <1 s rpm spin-up through 1–600 at power-on.)
-4. [DONE] AP creds/IP set to spec: SSID `S-ECU`, IP `10.10.10.10` (static, DHCP server
-   handing out the .x range). Pass `0000` is <8 chars so the AP is **OPEN** (WPA2 needs ≥8).
-5. (Optional) Real per-channel coil/injector sensing → add `cl`/`in` masks to the contract.
-6. (Optional) mDNS `s-ecu.local`, captive portal.
+Order now (§0 rule 9): **M0 → M4 → M5 → M6 → M7 → M8 → M9**, then M1–M3 once SIS ships, then M10. M4 uses breakouts, so the firmware does not wait for our PCB. `PUNCHLIST.md` tracks progress.
 
-## Decisions log
-- Multiple viewers → broadcast (not a single stored fd).
-- Display-only → no RX/command path.
-- Frontend is the React `dashboard-ui` (ECU-tester signal set), built to one inlined gzip page.
-- Pot = LOAD; rpm + all channels modelled in firmware to match the browser sim.
-- Coils/injectors + CKP/CMP scope derived browser-side from streamed `rpm`; not streamed.
-- WS live drives the dashboard; auto-fallback to in-browser sim when no frames.
-- Bandwidth is not the bottleneck; fluidity = fixed 30 Hz cadence + CSS interpolation.
-- gzip-embedded single-page UI; lock-free state via length-1 queue.
-- IAT model load coefficient kept deliberately aggressive (×70) so fan thresholds are
-  reachable on the bench from the single pot; mirrored byte-for-byte in `main.c` + `sim.ts`.
-- Read-only device: the 3 push-buttons (GPIO5/6/7) were removed. Engine always runs
-  (idles → revs with the pot, the only physical input); cam mode fixed to sync (`cm`=0).
-  Tradeoff: engine-off/standby and cam advance/fault are no longer demonstrable on the bench.
-- Layout is height-aware (Tailwind `raw` screens `fit`/`short`): portrait, landscape, and
-  TV all render as a single no-scroll view — `short` (wide-but-short) is a dense no-scroll
-  grid, not a scrollable fallback.
-- Dashboard layout matches the hand-drawn sketch: a fixed **3-column grid** (left sensors /
-  center tach+CAN / right power+coils+injectors+status+GDI) on `short`/`fit`, stacked-scrollable
-  on phones. The horizontal RPM bar was replaced by a half-circle needle tach (styled after a
-  classic VW/Audi cluster photo, no in-gauge tell-tales); the top-left waveform was dropped from
-  the hero in favor of this denser arrangement.
-- The "8.8.8" headline LED display = **ECU self-consumption current from an external CT**
-  (`cur`), not engine current. A separate plausible engine/system current (`amp`) drives the
-  V/A sub-panel. Both are modelled in firmware to match the browser sim.
-- New signals (`cts/igf/cur/amp/hip`) are streamed; CAN HI/LO and GDI injectors are derived
-  browser-side. Streaming a real 500 kbit/s CAN bus over the 30 Hz link is impractical, so the
-  CAN scope animates a representative recessive/dominant frame from `rpm` activity instead.
+| # | Milestone | Done when… |
+|---|---|---|
+| M0 | Repo scaffold, `CLAUDE.md`, `HANDOVER.md`, `PUNCHLIST.md`, IDF project builds | `idf.py build` passes, CI green |
+| M1 | Schematic in KiCad (power, MCU, USB first) | ERC clean, Ali reviews |
+| M2 | Schematic: CAN FD, Ethernet, K-Line, DoIP activation | ERC clean, pin map frozen in `PINMAP.md` |
+| M3 | PCB layout + DRC + 3D check with OBD connector | DRC clean, fab files out |
+| M4 | **Bring-up on dev kit first:** S3 DevKit + MCP2518FD breakout + W5500 breakout | Loopback CAN FD frame + W5500 gets IP |
+| M5 | USB host link + PC test script (Python) | PC sends ping, device replies with CRC OK |
+| M6 | ISO-TP + UDS over CAN: read VIN (0x22 F190), read DTCs (0x19) | Works on a real car or bench ECU |
+| M7 | DoIP: vehicle discovery (UDP), routing activation, UDS over DoIP | Reads VIN from a DoIP car |
+| M8 | K-Line: 5-baud + fast init, KWP2000 read DTCs | Works on an older car |
+| M9 | Flashing pipeline (0x10/0x27/0x34/0x36/0x37) with `flash_guard` | Flashes a **bench ECU** safely, never a customer car first |
+| M10 | Production: secure boot, flash encryption, OTA/USB update | Signed image boots, unsigned rejected |
 
+---
+
+## 6. Test setup (recommended)
+
+- Bench 12 V supply with current limit (start at 0.5 A).
+- USB-CAN analyzer (e.g. PCAN or a second ESP32 TWAI node) to watch the bus.
+- Spare/junkyard ECU for bench tests — **never test flashing on a real car first.**
+- Logic analyzer for SPI and K-Line timing.
+- Wireshark on a PC for DoIP packets.
+
+---
+
+## 7. Safety rules (flashing) — `flash_guard`
+
+Flashing a car computer wrong can **brick it** (make it dead). So:
+
+1. **Refuse to flash** if VBAT < 12.5 V or > 15 V (car should be on a battery charger).
+2. Never interrupt a running transfer; disable all other bus traffic during flash.
+3. Verify image size/checksum **before** erase.
+4. Keep `TesterPresent` alive; handle `0x78 responsePending` correctly.
+5. Seed/key (security access, `0x27`) algorithms are **per-manufacturer**. Only use algorithms Ali has the right to use. Keep them in a separate, pluggable module — not hard-coded in the core.
+6. Log every flash session (start, blocks, result) to the PC.
+
+---
+
+## 8. Out of scope (for now)
+
+- J1850 PWM/VPW (pins 2/10) — old US Ford/GM.
+- Copying any part of the reference design.
+- Cloud features / RainMaker.
+
+---
+
+## 9. Open questions — ASK ALI FIRST
+
+**Answered (2026-11-28):** Q6 → 2nd classic CAN goes to a **test header only** (`J_CAN2`), not to OBD pins. Q8 → name is **S-ECU**. Also decided: S-ECU repo restarts from scratch (old code under tag `s-ecu-dashboard-sim-final`), and firmware goes first while the PCB waits for SIS to ship.
+
+**Still on defaults (not yet confirmed by Ali):** Q1, Q2, Q3, Q4, Q5, Q7, Q9.
+
+| # | Question | My default if no answer |
+|---|---|---|
+| Q1 | Who is it for? MooN product, a client, or portfolio piece? | MooN product |
+| Q2 | Diagnostics only, or ECU flashing too? (Flashing ≈ 3× firmware work) | Diagnostics first, flashing at M9 |
+| Q3 | PC USB only, or also Wi-Fi/BLE phone app? | USB first, Wi-Fi later |
+| Q4 | Need J2534 pass-thru so existing PC tools work? | Not in v1 |
+| Q5 | Which cars first? (Toyota/Hyundai = CAN + K-Line; BMW/VW new = DoIP) | CAN first, then DoIP, then K-Line |
+| Q6 | Add 2nd classic CAN on native TWAI? (cheap — one extra transceiver) | ✅ **Test header only** (`J_CAN2`) — Ali, 2026-11-28 |
+| Q7 | MCP2518FD + separate transceiver, or MCP251863 (2-in-1)? | MCP251863 (smaller, fewer parts) |
+| Q8 | Final product name? | ✅ **S-ECU** — Ali, 2026-11-28 |
+| Q9 | Enclosure? (3D-printed / off-the-shelf OBD shell) | Off-the-shelf OBD shell — PCB shape follows it |
+
+---
+
+## 10. Related projects (reuse patterns, not code blindly)
+
+- **ECU_TESTER** (AL-AYED) — ESP32-S3, framed telemetry with CRC, monitor-only.
+- **S-ECU dashboard simulator** — the old code in this repo (`git show s-ecu-dashboard-sim-final:…`). ESP32-S3 + WebSocket transport patterns.
+
+---
+
+## 11. Reference standards
+
+ISO 15765-2 (ISO-TP) · ISO 14229 (UDS) · ISO 13400-2/-3 (DoIP) · ISO 14230 (KWP2000) · ISO 9141-2 (K-Line) · SAE J1962 (connector) · SAE J1979 (OBD PIDs) · ISO 11898 (CAN / CAN FD) · ISO 16750-2 (vehicle power transients) · ISO 7637-2 (electrical transients)
 
 ---
 
