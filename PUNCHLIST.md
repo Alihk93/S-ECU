@@ -23,7 +23,7 @@ Work order (CLAUDE.md §0 rule 9): **M0 → M4 → M5 → M6 → M7 → M8 → M
 ## Open items
 
 - [ ] Ali: confirm the defaults still open — Q1 (owner: MooN product or TON?), Q2, Q3, Q4, Q5, Q7 (MCP251863 2-in-1?), Q9.
-- [ ] Ali: which breakouts are on hand for M4 (S3 DevKitC-1 N16R8, MCP2518FD board, W5500 module)? Check the MCP2518FD board's crystal: 40 MHz assumed (`BOARD_CANFD_OSC_HZ`).
+- [ ] Ali: get the bench hardware in `docs/BENCH_BOM.md` (section A first). Check the MCP2518FD board's crystal: 40 MHz assumed (`BOARD_CANFD_OSC_HZ`).
 - [ ] M4: add `espressif/w5500` from the component registry. It is not inside IDF 6.1's `esp_eth`.
 - [ ] Later: CAN bit rates are fixed at 500 k / 2 M. Make them settable before M6 (some cars use 250 k, some FD buses 5 M).
 - [ ] Later: MCP2518FD RAM ECC is off. Turn it on (and clear the RAM at init) before M9 flashing.
