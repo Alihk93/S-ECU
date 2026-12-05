@@ -30,7 +30,7 @@ it is a 0.2-second script, and it costs nothing.
 
 ---
 
-# Part A — Ali's rules (1–15, 28)
+# Part A — Ali's rules (1–15, 28–32)
 
 *Ali's own rules, as he wrote them. These are never renumbered and never
 rewritten without him.*
@@ -173,6 +173,65 @@ and gives no reason is a BLOCKER at Greta's review.
 
 *Human for now:* a script could read this from the `.kicad_pcb` stackup, but
 `check_ali_rules.py` only reads schematics today.
+
+## 29. Three routing attempts, then Ali routes it — ***process***
+
+*Ali, 2026-12-05 (SmartPLC: DO5_HS took ten agent passes over two days and was
+then finished by Ali in KiCad).*
+
+If a net (or a short group of nets) is still unrouted after **3 attempts**, stop
+and tell Ali to route it himself. Don't start a 4th attempt.
+
+- An **attempt** is one routing pass at that net by any agent: autorouter, script
+  or hand route, a re-placement made for it, or a pin swap. A pass that breaks
+  other nets and gets rolled back still counts.
+- Bruno numbers the attempts per net in the project's `LAYOUT_PLAN.md`. The Boss
+  counts them and does the hand-off.
+- The hand-off is short: the net, its two end pads, what blocks it, and the best
+  partial route or segment list. Ali routes it, then the agents re-run DRC and
+  carry on.
+
+## 30. Three attempts at a DRC error, then Ali fixes it — ***process***
+
+*Ali, 2026-12-05.*
+
+If a DRC **error** is still there after **3 attempts** to fix it, stop and tell
+Ali to fix it himself. Same counting and same hand-off as rule 29: the error
+type, its position, the items involved, and what was tried. The firm's DRC
+gate itself does not change: a board leaves with 0 unconnected and only the
+errors Ali has accepted.
+
+## 31. F.Adhesive and B.Adhesive are switched off — ***human***
+
+*Ali, 2026-12-05.*
+
+In **Board Setup → Board Editor Layers**, un-tick **F.Adhesive** and
+**B.Adhesive** on every board, new or existing. We don't glue parts, so those
+layers must not appear in the board file, the exports or the fab outputs. If the
+board file still lists `F.Adhes`/`B.Adhes` in its `(layers …)` table, it isn't
+done.
+
+*Human for now:* a script could read the layer table from the `.kicad_pcb`, but
+`check_ali_rules.py` only reads schematics today.
+
+## 32. Routing order: high speed → medium speed → the rest → power → GND — ***process***
+
+*Ali, 2026-12-05.*
+
+Route nets in this order, and finish each group before you start the next:
+
+1. **High speed first:** USB, Ethernet MDI pairs and other differential pairs,
+   SPI to fast peripherals (e.g. W5500), crystal and clock lines, RF, and
+   anything with an impedance or length rule.
+2. **Medium speed:** I²C, UART/RS-485, CAN, PWM outputs, SPI to slow devices.
+3. **The rest of the signals:** GPIO, static enables, LEDs, buttons, test points.
+4. **Power:** rails, wide tracks and their via pairs.
+5. **GND last:** GND tracks, pours and stitching vias.
+
+The stackup and which layer is a plane are fixed before routing starts (rule 28).
+"GND last" covers GND copper drawn on the routing layers, not the choice of a
+GND plane. Greta reviews against this order: in a layout review, a fast net that
+was pushed around by slower nets is a finding.
 
 ---
 
@@ -339,9 +398,10 @@ Before: each rule was found by a human-language review, reported as a finding,
 fixed, and re-reviewed — one round each, at Opus prices. ECU_TESTER reached
 **round 25** this way.
 
-Now: the script enforces 18 of these 28 rules and `kicad-cli` two more — 20 for
+Now: the script enforces 18 of these 32 rules and `kicad-cli` two more — 20 for
 free, every time, before review. Greta is spent only on the ***human*** rules —
-7, 21, 22, 24, 25, 28 — and on the electrical design itself.
+7, 21, 22, 24, 25, 28, 31 — and on the electrical design itself. Rules 29, 30
+and 32 are process rules the Boss enforces while routing.
 
 Measured on the real ECU_TESTER hierarchy after 25 review rounds: **831 blocking
 violations in 0.22 seconds**, including 401 parts with no LCSC row.
