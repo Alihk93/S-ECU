@@ -30,7 +30,7 @@ it is a 0.2-second script, and it costs nothing.
 
 ---
 
-# Part A — Ali's rules (1–15, 28–32)
+# Part A — Ali's rules (1–15, 28–33)
 
 *Ali's own rules, as he wrote them. These are never renumbered and never
 rewritten without him.*
@@ -233,6 +233,35 @@ The stackup and which layer is a plane are fixed before routing starts (rule 28)
 GND plane. Greta reviews against this order: in a layout review, a fast net that
 was pushed around by slower nets is a finding.
 
+## 33. Every PCB design gets a Gemini second opinion — ***process***
+
+*Ali, 2026-12-15.* "Always deliberate with Gemini agents to have a second opinion."
+
+Every **schematic sheet** and every **PCB layout** is deliberated with the Gemini
+Desk (`hq/gemini-team.md`) **before it goes to Ali for approval**:
+
+1. **Iris** runs one Gemini cross-check of the sheet or layout (role `crosscheck`)
+   and verifies every finding against the KiCad files / netlist herself.
+2. **Klara** checks every design value set by a datasheet equation (regulators,
+   references, filters, compensation, UVLO, current sense) against that part's
+   own datasheet PDF in the project's `datasheets/` folder, page cited.
+3. **The Boss orders both** (Bruno and Greta are subagents and cannot spawn
+   them), weighs every finding, and the designer answers each one: *fixed*,
+   *already known* (with the red-flag/punch-list ref) or *rejected, because …*.
+   Ali sees the findings and the answers in the same report as the sheet.
+4. **A second opinion, not a gate and not a review round.** The datasheet
+   beats Gemini; Greta's two-round budget (`charter/workflows.md`) is unchanged
+   and BLOCKERs are still hers to call.
+5. **Preconditions.** The project's `CLAUDE.md` must hold `Gemini-allowed: YES`
+   (only Ali adds it); if it doesn't, the Boss asks Ali before presenting the
+   sheet. Datasheets the tools can't download, Ali saves into `datasheets/`.
+   One Gemini pass per sheet; if the weekly Gemini quota is out, tell Ali —
+   never skip the second opinion silently.
+
+*First done on ECU_TESTER Rev A power sheets 1–2 (2026-12-15): Klara confirmed
+every TPS54360B/TPS563201 value; the Iris cross-check found a 50 V cap under a
+53 V clamp, a 60 V diode with 7 V margin and a −40 V reverse FET, all fixed.*
+
 ---
 
 # Part B — Firm engineering rules (16–27)
@@ -398,10 +427,11 @@ Before: each rule was found by a human-language review, reported as a finding,
 fixed, and re-reviewed — one round each, at Opus prices. ECU_TESTER reached
 **round 25** this way.
 
-Now: the script enforces 18 of these 32 rules and `kicad-cli` two more — 20 for
+Now: the script enforces 18 of these 33 rules and `kicad-cli` two more — 20 for
 free, every time, before review. Greta is spent only on the ***human*** rules —
 7, 21, 22, 24, 25, 28, 31 — and on the electrical design itself. Rules 29, 30
-and 32 are process rules the Boss enforces while routing.
+and 32 are process rules the Boss enforces while routing; rule 33 (Gemini
+second opinion) is a process rule the Boss enforces on every sheet and layout.
 
 Measured on the real ECU_TESTER hierarchy after 25 review rounds: **831 blocking
 violations in 0.22 seconds**, including 401 parts with no LCSC row.
