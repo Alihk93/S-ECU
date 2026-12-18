@@ -58,6 +58,11 @@ field must state the rating the package was chosen for**:
 Example: `PCM_Resistor_SMD_AKL:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder`.
 **Not** `Resistor_SMD`.
 
+**Exception (Ali, 2026-12-18):** a power resistor rated **above 1 W** may use a
+through-hole footprint from `Resistor_THT` (e.g. the ECU_TESTER 3 W axial dummy
+loads, mounted on standoffs for cooling). Its Value must state the rating
+(`680R 1% 3W`); the checker allows `Resistor_THT` only when it reads a rating > 1 W.
+
 ## 4. Capacitor footprints live in `Capacitor_SMD` — *checked*
 
 Example: `Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder`.
