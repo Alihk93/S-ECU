@@ -10,15 +10,15 @@ checked.
 > never a version number. Anthropic ships new point releases regularly; a hardcoded
 > "Sonnet 4.6" or "Opus 4.7" goes stale the day a new model ships. The `/model`
 > command and the CLI's `haiku`/`sonnet`/`opus` aliases (used throughout
-> `~/.claude/agents/*.md` and `charter/roster.md`) always resolve to the current
-> release of that tier — write the tier, not the version, and this file never
-> needs updating again.
+> `~/.claude/agents/*.md`) always resolve to the current release of that tier —
+> write the tier, not the version, and this file never needs updating again.
+> The exception is the named staff: Ali pins their exact versions (2026-10-08),
+> and those pins live only in `charter/roster.md`.
 
 This covers **direct work** — when Ali or the Boss is working hands-on in a
 project, not delegating to a named department agent. Delegated work already has
-its model fixed per role (see `workflows.md` → *Model economy* and
-`roster.md`) — Werner/Bruno/Stefan/etc. run on `sonnet`, Luca/Otto on `haiku`,
-Greta always on `opus`. Nothing below overrides that.
+its model fixed per role, and `charter/roster.md` is the only place that sets it
+(rule 23: one value, one home). Nothing below overrides that.
 
 ---
 
