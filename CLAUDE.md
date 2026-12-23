@@ -2,7 +2,7 @@
 
 > **Name:** `S-ECU` (Smart ECU) — confirmed by Ali 2026-11-28.
 > **Owner:** Ali — MooN Technology
-> **Status:** M0 done (CI green). M4 in progress — firmware track. No schematic yet (PCB waits, see §0 rule 9).
+> **Status:** M0 done (CI green). PCB track: collecting datasheets and parts. No schematic yet (see §0 rule 9).
 > **History:** this repo used to hold the S-ECU *dashboard simulator*. Ali restarted it from scratch on 2026-11-28. The old code is kept under git tag `s-ecu-dashboard-sim-final`.
 > **Origin:** Inspired by a public OBD-II interface post (ESP32-S3 + MCP2518FD + W5500). **This is a clean-room design.** Do NOT copy that board's schematic, layout, or firmware. Use public datasheets and standards only.
 
@@ -18,7 +18,7 @@
 6. **Small, surgical changes.** One milestone at a time. Each milestone has a clear "done" test.
 7. When a session ends, update `HANDOVER.md` (what was done, what's next, open issues) and tick `PUNCHLIST.md`.
 8. Finish every task with **max 3 short bullets** saying what was made and what's important about how it works.
-9. **Firmware first, PCB later** (Ali, 2026-11-28). The firm builds one board at a time and the Smart Irrigation hub board is in flight. So M1–M3 (KiCad) wait until SIS ships. Work order now: M0 → M4 → M5 → M6 → M7 → M8 → M9.
+9. **PCB track first** (Ali, 2026-12-22; replaces "firmware first"). Breakout testing (M4 on dev kits) is skipped for now. Work now = datasheets, references and the part list only. **No schematic until ECU_TESTER or SmartPLC ships**: both PCB designers have a board in flight. Order after that: M1 → M2 → M3, then firmware on our own board.
 10. **Main-checkout work:** `touch .git/ton-busy` at task start, remove it after the commit. Otherwise the 18:30 end-of-day sweep may push half-done work as "chore: end-of-day sync".
 
 ---
@@ -185,7 +185,7 @@ idf.py -p /dev/ttyACM0 flash monitor         # native USB; a DevKit's UART port 
 
 ## 5. Milestones (one at a time — each has a "done" test)
 
-Order now (§0 rule 9): **M0 → M4 → M5 → M6 → M7 → M8 → M9**, then M1–M3 once SIS ships, then M10. M4 uses breakouts, so the firmware does not wait for our PCB. `PUNCHLIST.md` tracks progress.
+Order now (§0 rule 9): **datasheets + part list → M1 → M2 → M3**, then firmware M4 → M9 on our own board, then M10. The CAN FD driver from M4 builds but has never run on hardware. `PUNCHLIST.md` tracks progress.
 
 | # | Milestone | Done when… |
 |---|---|---|
@@ -238,6 +238,8 @@ Flashing a car computer wrong can **brick it** (make it dead). So:
 
 **Answered (2026-11-28):** Q6 → 2nd classic CAN goes to a **test header only** (`J_CAN2`), not to OBD pins. Q8 → name is **S-ECU**. Also decided: S-ECU repo restarts from scratch (old code under tag `s-ecu-dashboard-sim-final`), and firmware goes first while the PCB waits for SIS to ship.
 
+**Answered (2026-12-22):** DoIP stays in v1 (W5500 + magnetics + pin 8 switch). Breakout testing skipped, PCB track first.
+
 **Still on defaults (not yet confirmed by Ali):** Q1, Q2, Q3, Q4, Q5, Q7, Q9.
 
 | # | Question | My default if no answer |
@@ -264,6 +266,11 @@ Flashing a car computer wrong can **brick it** (make it dead). So:
 ## 11. Reference standards
 
 ISO 15765-2 (ISO-TP) · ISO 14229 (UDS) · ISO 13400-2/-3 (DoIP) · ISO 14230 (KWP2000) · ISO 9141-2 (K-Line) · SAE J1962 (connector) · SAE J1979 (OBD PIDs) · ISO 11898 (CAN / CAN FD) · ISO 16750-2 (vehicle power transients) · ISO 7637-2 (electrical transients)
+
+---
+
+## Gemini second opinion (firm rule 33)
+Gemini-allowed: YES (Ali, 2026-12-22)
 
 ---
 

@@ -7,7 +7,9 @@
  *             GPIO26-37 flash + octal PSRAM
  *             GPIO39-42 JTAG (ESP-Prog)   GPIO43/44 UART0 console
  *
- * Wiring (breakout pin -> DevKit GPIO). All breakouts are powered from 3.3 V + GND.
+ * Wiring (breakout pin -> DevKit GPIO). Power: 3.3 V + GND.
+ * The MikroE MCP2518FD Click ALSO needs 5 V (DevKit 5V pin) for its CAN
+ * transceiver. Set its logic jumper to 3.3 V: the ESP32-S3 is not 5 V tolerant.
  *
  *   MCP2518FD board        W5500 module
  *   SCK  -> GPIO4          SCLK -> GPIO12

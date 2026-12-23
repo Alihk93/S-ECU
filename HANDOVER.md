@@ -31,3 +31,15 @@
 **Next**
 - Wire the MCP2518FD breakout per `board_pins.h`, flash, and look for `M4 CAN FD loopback: PASS (3/3 frames)`.
 - M4 part 2: W5500 via `espressif/w5500` (registry download) → DHCP IP.
+
+## 2026-12-22 — PCB track: datasheets + part list
+
+**Done**
+- Ali: skip breakout testing, PCB first. Datasheets and parts only until ECU_TESTER or SmartPLC ships. DoIP stays. Gemini allowed.
+- `hardware/PARTS.md`: draft part list, reasons, references. `hardware/datasheets/`: 10 PDFs.
+
+**Next**
+- Ali: approve the part changes, save the missing datasheets, settle the DoIP pair direction.
+- When a designer is free: M1 schematic (power, MCU, USB).
+
+**Not verified:** the CAN FD driver has never run on hardware.

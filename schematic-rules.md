@@ -238,12 +238,28 @@ The stackup and which layer is a plane are fixed before routing starts (rule 28)
 GND plane. Greta reviews against this order: in a layout review, a fast net that
 was pushed around by slower nets is a finding.
 
-## 33. Every PCB design gets a Gemini second opinion — ***process***
+## 33. Every new or changed circuit gets a Gemini second opinion — ***process***
 
 *Ali, 2026-12-15.* "Always deliberate with Gemini agents to have a second opinion."
+*Changed by Ali, 2026-12-23:* Gemini is for new or changed circuits, not for every sheet.
 
-Every **schematic sheet** and every **PCB layout** is deliberated with the Gemini
-Desk (`hq/gemini-team.md`) **before it goes to Ali for approval**:
+**Use Gemini** for every **new or changed circuit**, and for every **PCB layout**
+(layouts unchanged from 2026-12-15).
+
+**Skip Gemini** for:
+- an **exact repeat** of a circuit Gemini has already checked (same parts, values
+  and connections; only the channel and reference numbers differ);
+- **text-only changes** (notes, titles, order codes; the netlist connections and
+  the part values are identical);
+- **simple connector pages** (connectors and straight wiring, no circuit).
+
+On a skipped page **our own check is enough** for the Boss to bring it to Ali for
+approval: netlist, ERC and parts list. The Boss tells Ali that Gemini was
+skipped and which of the three reasons applies. A page that mixes a skipped part
+with a new or changed circuit is not skipped.
+
+Where Gemini is used, the work is deliberated with the Gemini Desk
+(`hq/gemini-team.md`) **before it goes to Ali for approval**:
 
 1. **Iris** runs one Gemini cross-check of the sheet or layout (role `crosscheck`)
    and verifies every finding against the KiCad files / netlist herself.
@@ -260,8 +276,8 @@ Desk (`hq/gemini-team.md`) **before it goes to Ali for approval**:
 5. **Preconditions.** The project's `CLAUDE.md` must hold `Gemini-allowed: YES`
    (only Ali adds it); if it doesn't, the Boss asks Ali before presenting the
    sheet. Datasheets the tools can't download, Ali saves into `datasheets/`.
-   One Gemini pass per sheet; if the weekly Gemini quota is out, tell Ali —
-   never skip the second opinion silently.
+   One Gemini pass per circuit. **If the Gemini quota runs out, new and changed
+   circuits wait for it**; tell Ali, and never skip the second opinion silently.
 
 *First done on ECU_TESTER Rev A power sheets 1–2 (2026-12-15): Klara confirmed
 every TPS54360B/TPS563201 value; the Iris cross-check found a 50 V cap under a
@@ -436,7 +452,8 @@ Now: the script enforces 18 of these 33 rules and `kicad-cli` two more — 20 fo
 free, every time, before review. Greta is spent only on the ***human*** rules —
 7, 21, 22, 24, 25, 28, 31 — and on the electrical design itself. Rules 29, 30
 and 32 are process rules the Boss enforces while routing; rule 33 (Gemini
-second opinion) is a process rule the Boss enforces on every sheet and layout.
+second opinion) is a process rule the Boss enforces on every new or changed
+circuit and every layout.
 
 Measured on the real ECU_TESTER hierarchy after 25 review rounds: **831 blocking
 violations in 0.22 seconds**, including 401 parts with no LCSC row.

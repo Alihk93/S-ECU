@@ -10,9 +10,9 @@ Pin wiring for A is in `firmware/components/board/include/board_pins.h`.
 
 | # | Qty | Item | Must have | Example | Why |
 |---|---|---|---|---|---|
-| A1 | 2 | ESP32-S3 dev board | **N16R8** (16 MB flash, 8 MB PSRAM), both USB ports (UART + native USB) | Espressif **ESP32-S3-DevKitC-1-N16R8** | Same chip as the final board. The 2nd one becomes a test "car node" (C1). |
-| A2 | 1 | MCP2518FD CAN FD board | MCP2518FD (or MCP251863) **+ CAN FD transceiver on board**, **3.3 V logic**, INT pin broken out, **40 MHz crystal** (20 MHz OK, tell me), 120 Ω jumper | MikroE **MCP2518FD Click** | Our CAN FD controller. Same chip as the final design. |
-| A3 | 1 | W5500 Ethernet module | W5500 **with RJ45 + magnetics**, 3.3 V, **INT and RST pins** broken out | WIZnet **WIZ850io** | Ethernet for DoIP. |
+| A1 | 2 | ESP32-S3 dev board | **N16R8** (16 MB flash, 8 MB PSRAM), both USB ports (UART + native USB) | Espressif **ESP32-S3-DevKitC-1-N16R8** | Same chip as the final board. The 2nd one becomes a test "car node" (used with B2). |
+| A2 | 1 | MCP2518FD CAN FD board | MCP2518FD (or MCP251863) **+ CAN FD transceiver on board**, **3.3 V logic**, INT pin broken out, **40 MHz crystal** (20 MHz OK, tell me), 120 Ω jumper | MikroE **MCP2518FD Click**. Needs **both 3.3 V and 5 V** (5 V for its CAN transceiver); set its logic jumper to **3.3 V**. Crystal and 120 Ω jumper not confirmed: check the board or its schematic | Our CAN FD controller. Same chip as the final design. |
+| A3 | 1 | W5500 Ethernet module | W5500 **with RJ45 + magnetics**, 3.3 V, **INT and RST pins** broken out | WIZnet **WIZ850io** (W5500 + transformer + RJ45, 2.54 mm pins) | Ethernet for DoIP. |
 | A4 | 2 | USB-C data cables | Data, not charge-only | — | Flash + logs, then the M5 PC link. |
 | A5 | 1 set | Jumper wires | Female–female, **≤10 cm** (short wires keep 10 MHz SPI clean) | — | Breakout ↔ DevKit. |
 | A6 | 1 | Ethernet cable + a router or PC port with DHCP | — | — | M4 done test: the W5500 gets an IP. |
@@ -54,7 +54,7 @@ Pin wiring for A is in `firmware/components/board/include/board_pins.h`.
 |---|---|---|---|---|---|
 | E1 | 1 | Bench power supply | 0–30 V, **≥3 A**, adjustable **current limit** | Any lab PSU | Feeds the bench ECU + K-Line side. Start at 0.5 A limit. |
 | E2 | 1 | Car battery charger / maintainer | Holds **13.0–14.5 V** under load | — | Required for any flashing test on a car (§7: refuse below 12.5 V). |
-| E3 | 1 | 100 kΩ + 1 × 15 kΩ resistor (1 %) | — | — | VBAT divider for the ADC: 18 V → 2.35 V, safe for the S3 ADC. |
+| E3 | 1 each | 100 kΩ and 15 kΩ resistors (1 %) | — | — | VBAT divider for the ADC: 18 V → 2.35 V, safe for the S3 ADC. |
 | E4 | 1 | Breadboard (full size) | — | — | — |
 
 ## F. Tools

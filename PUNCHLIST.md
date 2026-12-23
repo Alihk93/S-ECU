@@ -1,6 +1,6 @@
 # PUNCHLIST — S-ECU
 
-Work order (CLAUDE.md §0 rule 9): **M0 → M4 → M5 → M6 → M7 → M8 → M9**, then M1–M3 after SIS ships, then M10.
+Work order (CLAUDE.md §0 rule 9): **datasheets + part list → M1 → M2 → M3** (schematic starts when ECU_TESTER or SmartPLC ships), then M4 → M10.
 
 ## Milestones
 
@@ -15,15 +15,20 @@ Work order (CLAUDE.md §0 rule 9): **M0 → M4 → M5 → M6 → M7 → M8 → M
 - [ ] **M7** — DoIP: discovery (UDP), routing activation, UDS over DoIP
 - [ ] **M8** — K-Line: 5-baud + fast init, KWP2000 DTCs
 - [ ] **M9** — flashing pipeline + `flash_guard` (bench ECU only)
-- [ ] **M1** — schematic: power, MCU, USB *(after SIS ships)*
+- [ ] **M1** — schematic: power, MCU, USB *(after ECU_TESTER or SmartPLC ships)*
 - [ ] **M2** — schematic: CAN FD, Ethernet, K-Line, DoIP activation, `J_CAN2` header; `docs/PINMAP.md` frozen
 - [ ] **M3** — PCB layout, DRC, 3D check with OBD connector
 - [ ] **M10** — secure boot, flash encryption, OTA/USB update
 
 ## Open items
 
+- [ ] Ali: approve `hardware/PARTS.md` (N16R2 module, two-chip CAN FD).
+- [ ] Ali: save the missing datasheets (`hardware/PARTS.md` §5).
+- [ ] **BLOCKER for the Ethernet sheet:** DoIP pair direction on OBD 3/11 and 12/13 (`hardware/PARTS.md` §4).
+- [ ] Choose the OBD-II male plug (LCSC first, else Taobao link).
+
 - [ ] Ali: confirm the defaults still open — Q1 (owner: MooN product or TON?), Q2, Q3, Q4, Q5, Q7 (MCP251863 2-in-1?), Q9.
-- [ ] Ali: get the bench hardware in `docs/BENCH_BOM.md` (section A first). Check the MCP2518FD board's crystal: 40 MHz assumed (`BOARD_CANFD_OSC_HZ`).
+- [ ] On hold (breakout testing skipped 2026-12-22): get the bench hardware in `docs/BENCH_BOM.md` (section A first). Check the MCP2518FD board's crystal: 40 MHz assumed (`BOARD_CANFD_OSC_HZ`).
 - [ ] M4: add `espressif/w5500` from the component registry. It is not inside IDF 6.1's `esp_eth`.
 - [ ] Later: CAN bit rates are fixed at 500 k / 2 M. Make them settable before M6 (some cars use 250 k, some FD buses 5 M).
 - [ ] Later: MCP2518FD RAM ECC is off. Turn it on (and clear the RAM at init) before M9 flashing.
