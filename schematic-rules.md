@@ -30,7 +30,7 @@ it is a 0.2-second script, and it costs nothing.
 
 ---
 
-# Part A — Ali's rules (1–15, 28–33)
+# Part A — Ali's rules (1–15, 28–34)
 
 *Ali's own rules, as he wrote them. These are never renumbered and never
 rewritten without him.*
@@ -283,6 +283,28 @@ Where Gemini is used, the work is deliberated with the Gemini Desk
 every TPS54360B/TPS563201 value; the Iris cross-check found a 50 V cap under a
 53 V clamp, a 60 V diode with 7 V margin and a −40 V reverse FET, all fixed.*
 
+## 34. Critical nets first, shortest traces, no sharp angles — ***process***
+
+*Ali, 2026-12-26 (ECU_TESTER base board):* "start with most critical connections
+first (the high speed and most important ones) then the other depending on the
+priority, also you have to keep the traces as short as possible and not sharp
+angel allowed."
+
+- **Priority.** Rule 32 gives the order of the groups. Inside each group the most
+  critical net goes first: high speed, then sensitive measuring nets, then the
+  rest. Bruno or Reto writes the priority list in `LAYOUT_PLAN.md` before routing
+  the group.
+- **Short.** Every trace takes the shortest path the clearances, the return path
+  and the other rules allow. A signal net that is much longer than its shortest
+  possible connection gets a written reason or is routed again.
+- **No sharp angles.** Traces bend at 45° (a 135° corner) or in an arc. No 90°
+  corners and no acute angles, also not where a trace enters a pad or a via. An
+  autorouter result gets the same check.
+
+*Working numbers from the Boss, not from Ali:* "much longer" = over 1.5 times the
+shortest connection and over 20 mm. A trace that branches off a straight one at
+90° (a T) is not a bend, but avoid it on fast nets.
+
 ---
 
 # Part B — Firm engineering rules (16–27)
@@ -448,10 +470,10 @@ Before: each rule was found by a human-language review, reported as a finding,
 fixed, and re-reviewed — one round each, at Opus prices. ECU_TESTER reached
 **round 25** this way.
 
-Now: the script enforces 18 of these 33 rules and `kicad-cli` two more — 20 for
+Now: the script enforces 18 of these 34 rules and `kicad-cli` two more — 20 for
 free, every time, before review. Greta is spent only on the ***human*** rules —
-7, 21, 22, 24, 25, 28, 31 — and on the electrical design itself. Rules 29, 30
-and 32 are process rules the Boss enforces while routing; rule 33 (Gemini
+7, 21, 22, 24, 25, 28, 31 — and on the electrical design itself. Rules 29, 30,
+32 and 34 are process rules the Boss enforces while routing; rule 33 (Gemini
 second opinion) is a process rule the Boss enforces on every new or changed
 circuit and every layout.
 
