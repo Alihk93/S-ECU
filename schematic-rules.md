@@ -30,7 +30,7 @@ it is a 0.2-second script, and it costs nothing.
 
 ---
 
-# Part A — Ali's rules (1–15, 28–34)
+# Part A — Ali's rules (1–15, 28–35)
 
 *Ali's own rules, as he wrote them. These are never renumbered and never
 rewritten without him.*
@@ -307,6 +307,26 @@ shortest connection and over 20 mm. A trace that branches off a straight one at
 
 ---
 
+## 35. Save the work every 15 minutes, over the last save — ***process***
+
+*Ali, 2026-12-28 (ECU_TESTER base board: a PC restart wiped about four hours of
+routing that lived only in a temporary folder):* "every 15 min you must save your
+work incase the pc reset itself and overwrite the old one (to save memory)."
+
+- **When.** Every 15 minutes while work is running, and at the end of each run.
+  A script that runs longer than 15 minutes saves its best result so far itself.
+- **Where.** On disk in a folder that survives a restart: the project folder or
+  `~/.cache/ton-<project>/`. Never only in `/tmp` or a session scratchpad.
+- **One save per job.** The new save replaces the old one, so saves don't pile up.
+
+*Working details from the Boss, not from Ali:* write the new save beside the old
+one and then rename it over the old one, so a restart in the middle of saving
+can't destroy both. The rolling save never replaces the project's own board or
+schematic: that file changes only when a step has passed its check. Boards that
+Ali or the Boss has checked stay in git or in their own named copy.
+
+---
+
 # Part B — Firm engineering rules (16–27)
 
 *Added by the Boss 2026-09-21 as 14–25; renumbered to 16–27 the same
@@ -470,12 +490,12 @@ Before: each rule was found by a human-language review, reported as a finding,
 fixed, and re-reviewed — one round each, at Opus prices. ECU_TESTER reached
 **round 25** this way.
 
-Now: the script enforces 18 of these 34 rules and `kicad-cli` two more — 20 for
+Now: the script enforces 18 of these 35 rules and `kicad-cli` two more — 20 for
 free, every time, before review. Greta is spent only on the ***human*** rules —
 7, 21, 22, 24, 25, 28, 31 — and on the electrical design itself. Rules 29, 30,
 32 and 34 are process rules the Boss enforces while routing; rule 33 (Gemini
 second opinion) is a process rule the Boss enforces on every new or changed
-circuit and every layout.
+circuit and every layout; rule 35 (save every 15 minutes) binds everyone.
 
 Measured on the real ECU_TESTER hierarchy after 25 review rounds: **831 blocking
 violations in 0.22 seconds**, including 401 parts with no LCSC row.
