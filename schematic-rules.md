@@ -30,7 +30,7 @@ it is a 0.2-second script, and it costs nothing.
 
 ---
 
-# Part A — Ali's rules (1–15, 28–35)
+# Part A — Ali's rules (1–15, 28–36)
 
 *Ali's own rules, as he wrote them. These are never renumbered and never
 rewritten without him.*
@@ -327,6 +327,34 @@ Ali or the Boss has checked stay in git or in their own named copy.
 
 ---
 
+## 36. Parts sit with their chip, and Ali approves the placement before routing — ***process***
+
+*Ali, 2026-12-29 (ECU_TESTER base board: 96 signals stayed open on four layers
+because 196 of 654 small parts sat more than 15 mm from their neighbour).* Ali
+approved the Boss's four-point plan and made it a rule: "these 4 points on your
+plan be one of our rule design and they must add to rules as well".
+
+1. **Fixed parts stay in place.** Connectors, relays, the MCU module, screw holes
+   and the board edge are set by the box and the client. They don't move to make
+   room for traces.
+2. **Small parts sit with their chip.** The resistors, capacitors, diodes and
+   transistors of one circuit stand together as a tight group at the chip they
+   belong to. If the board is too full, the small parts and some chips move first.
+3. **Ali approves the placement before any routing.** He gets a picture of the
+   placement, new or changed, and no trace is drawn before his OK.
+4. **We route, not Ali.** After a placement change, Bruno or Reto draws the traces
+   again around the parts that moved. Ali doesn't have to draw them.
+
+*Working details from the Boss, not from Ali:*
+- Measure before asking for the OK: total ideal trace length, and how many small
+  parts are more than 15 mm from the nearest part on the same signal. Each one
+  that stays far away gets a written reason.
+- With rule 29: when many nets are open after 3 attempts, don't hand Ali the list.
+  Check the placement first, bring him a new placement, and ask for a new count of
+  attempts. A single stubborn net still goes to Ali as rule 29 says.
+
+---
+
 # Part B — Firm engineering rules (16–27)
 
 *Added by the Boss 2026-09-21 as 14–25; renumbered to 16–27 the same
@@ -490,10 +518,10 @@ Before: each rule was found by a human-language review, reported as a finding,
 fixed, and re-reviewed — one round each, at Opus prices. ECU_TESTER reached
 **round 25** this way.
 
-Now: the script enforces 18 of these 35 rules and `kicad-cli` two more — 20 for
+Now: the script enforces 18 of these 36 rules and `kicad-cli` two more — 20 for
 free, every time, before review. Greta is spent only on the ***human*** rules —
 7, 21, 22, 24, 25, 28, 31 — and on the electrical design itself. Rules 29, 30,
-32 and 34 are process rules the Boss enforces while routing; rule 33 (Gemini
+32, 34 and 36 are process rules the Boss enforces during layout; rule 33 (Gemini
 second opinion) is a process rule the Boss enforces on every new or changed
 circuit and every layout; rule 35 (save every 15 minutes) binds everyone.
 
