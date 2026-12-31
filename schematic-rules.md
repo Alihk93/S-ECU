@@ -84,6 +84,13 @@ in the BOM (a "Source/Link" column). LCSC first, always. Taobao only when LCSC h
 no part or no usable stock. An empty `LCSC` row with no `Taobao` link is an
 unfinished BOM line.
 
+**One shop (Ali, 2026-12-30):** when buying components on Taobao, buy from **as few
+shops as possible**, one shop if it can be done. Find a shop that has most of the
+list, then search inside that shop for the rest. Use another shop only when the
+first one does not have the right part or version, and write the reason beside
+that line in the parts list. The correct part always comes before the same shop.
+This covers every Taobao purchase, prototype parts included.
+
 ## 7. The schematic must be readable by a human — ***human***
 
 The rule that matters most, and the only one no script can decide. Ali must be
